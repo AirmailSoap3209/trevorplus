@@ -18,6 +18,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Settings screen, sorted into categories (sidebar on the left, the category's settings on the right),
@@ -544,22 +545,48 @@ final class TrevorUiScreen extends Screen {
         return false;
     }
 
+    /*
+     * Dragging follows mouseMoved, not only mouseDragged: other mods can cancel Fabric's drag/release
+     * events for every screen, which left the boxes stuck. mouseMoved is always delivered, and the
+     * button state is read straight from GLFW so a swallowed release still ends the drag.
+     */
+    private void dragTo(double mx, double my) {
+        Font font = Minecraft.getInstance().font;
+        HudPainter.Box cur = dragging.box(font, lastW, lastH);
+        int left = (int) Math.max(0, Math.min(lastW - cur.w(), mx - dragOffX));
+        int top = (int) Math.max(12, Math.min(lastH - cur.h(), my - dragOffY));
+        dragging.place(left, top, cur);
+    }
+
+    private static boolean leftHeld() {
+        return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
+                == GLFW.GLFW_PRESS;
+    }
+
+    private void endDrag() {
+        dragging = null;
+        save();
+    }
+
+    @Override
+    public void mouseMoved(double mx, double my) {
+        if (dragging != null) {
+            if (leftHeld()) dragTo(mx, my); else endDrag();
+        }
+        super.mouseMoved(mx, my);
+    }
+
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (dragging == null) return super.mouseDragged(event, dx, dy);
-        Font font = Minecraft.getInstance().font;
-        HudPainter.Box cur = dragging.box(font, lastW, lastH);
-        int left = (int) Math.max(0, Math.min(lastW - cur.w(), event.x() - dragOffX));
-        int top = (int) Math.max(12, Math.min(lastH - cur.h(), event.y() - dragOffY));
-        dragging.place(left, top, cur);
+        dragTo(event.x(), event.y());
         return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (dragging != null) {
-            dragging = null;
-            save();
+            endDrag();
             return true;
         }
         return super.mouseReleased(event);

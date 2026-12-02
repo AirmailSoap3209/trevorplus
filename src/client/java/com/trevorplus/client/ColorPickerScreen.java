@@ -13,6 +13,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Colour editor for the rarity colours (mob box, its label, banners and HUD text all follow them).
@@ -325,6 +326,18 @@ final class ColorPickerScreen extends Screen {
     }
 
     private static double clamp01(double v) { return Math.max(0, Math.min(1, v)); }
+
+    /** Follows the mouse here too: other mods can cancel drag/release events (see TrevorUiScreen). */
+    @Override
+    public void mouseMoved(double mx, double my) {
+        if (dragging != null) {
+            boolean held = GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(),
+                    GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            if (held) dragTo(mx, my);
+            else { dragging = null; save(); }
+        }
+        super.mouseMoved(mx, my);
+    }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {

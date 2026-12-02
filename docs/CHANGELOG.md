@@ -193,3 +193,10 @@ top-face painting that cost most of the FPS.
   New Colours category and `ColorPickerScreen`: SV square + hue bar (drawn with vertical gradients), R/G/B sliders,
   a hex field with typing, paste and 3-digit codes, live preview, per-rarity Default. `Colors` (HSV/hex) is tested.
 - Version: 2.4.1 was never released, and this release adds a feature, so it is 2.5.0 (MINOR from 2.4.0).
+
+## 2.5.1 – HUD dragging fix
+
+- HUD editor and colour picker: dragging follows `mouseMoved` as well as `mouseDragged`, and the left button state is
+  read from GLFW, so a drag still moves and ends (and saves) when another mod cancels Fabric's drag or release events.
+  Elements could not be dragged at all in packs with such mods.
+- Version: a fix only, so 2.5.1 (PATCH from 2.5.0).
