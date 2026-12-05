@@ -96,7 +96,6 @@ public class TrevorplusClient implements ClientModInitializer {
     private static List<HudLines.Line> zoneCache = List.of();
     private static volatile String currentZone;
     private static long hudCacheNanos;
-    private static MobFinder.Target lastTarget;
     /** Whether the quest mob is in direct sight (no solid block between eye and mob), refreshed every other tick. */
     private static volatile boolean targetVisible = true;
 
@@ -216,7 +215,7 @@ public class TrevorplusClient implements ClientModInitializer {
             if (settings.msgAccepted) tell("Quest accepted automatically.");
         }
         MobFinder.keepGlow();
-        if (tickCount % 10 == 0) { if (overlaysOn) findMob(mc); else { MobFinder.clear(); lastTarget = null; } }
+        if (tickCount % 10 == 0) { if (overlaysOn) findMob(mc); else MobFinder.clear(); }
         if (tickCount % 20 == 7) {        // the block scan is the heavy part: once a second, and only with a hint
             if (overlaysOn && settings.blocksEnabled && engine.hints().hasY()) BlockHighlight.scan(mc, engine.hints(), settings.blocksRingFilter);
             else BlockHighlight.clear();
@@ -267,7 +266,6 @@ public class TrevorplusClient implements ClientModInitializer {
     private static void serverChanged() {
         MobFinder.clear();
         BlockHighlight.clear();
-        lastTarget = null;
         engine.onWorldLeave();
     }
 
@@ -281,12 +279,12 @@ public class TrevorplusClient implements ClientModInitializer {
         boolean wanted = announce || settings.shurikenReminder;
         if (!wanted || quest.isEmpty()) {
             MobFinder.clear();
-            lastTarget = null;
             shuriken.update(nowMs(), false, quest.isPresent(), false);
             return;
         }
-        MobFinder.Target t = MobFinder.scan(mc, quest.get(), glow);
-        if (t != null && lastTarget == null && announce) {
+        // t is only a mob seen in this scan; MobFinder keeps the last known location separately
+        MobFinder.Target t = MobFinder.scan(mc, quest.get(), glow, nowMs());
+        if (MobFinder.takeAnnouncement() && announce) {          // once per quest, not on every refind
             if (BuildFlags.ESP) {
                 double d = Math.sqrt(sq(t.x() - mc.player.getX()) + sq(t.y() - mc.player.getY()) + sq(t.z() - mc.player.getZ()));
                 if (settings.msgFound) tell("Found " + t.label() + ", " + Math.round(d) + " blocks away.");
@@ -297,7 +295,6 @@ public class TrevorplusClient implements ClientModInitializer {
             }
             if (settings.mobFoundPing) SoundCue.found();
         }
-        lastTarget = t;
         boolean unmarkedNearby = t != null && settings.shurikenFor(t.rarity()) && Boolean.FALSE.equals(t.shuriken())
                 && sq(t.x() - mc.player.getX()) + sq(t.y() - mc.player.getY()) + sq(t.z() - mc.player.getZ()) <= 40.0 * 40.0;
         if (shuriken.update(nowMs(), settings.shurikenReminder, true, unmarkedNearby)) {
@@ -415,12 +412,12 @@ public class TrevorplusClient implements ClientModInitializer {
         if (!hints.hasY()) return;
         var rings = hints.rings();
         float pt = delta.getGameTimeDeltaPartialTick(false);
-        double ex = playerInterp.x(pt), ey = playerInterp.y(pt) + mc.player.getEyeHeight(), ez = playerInterp.z(pt);
+        View v = view(pt);
+        double ex = v.x(), ey = v.y(), ez = v.z();
         int W = g.guiWidth(), H = g.guiHeight();
-        int game = gameFov();
-        double fov = game > 0 ? game : settings.fovDegrees;
+        double fov = v.fov();
         double aspect = (double) W / H;
-        float yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
+        float yaw = v.yaw(), pitch = v.pitch();
         dotBudget = 6000;
 
         if (BuildFlags.ESP && settings.blocksEnabled && !BlockXray.active()) BlockHighlight.draw(g, ex, ey, ez, yaw, pitch, fov, aspect, W, H, 0x6655E0FF);
@@ -593,28 +590,58 @@ public class TrevorplusClient implements ClientModInitializer {
         }
     }
 
+    /** Where the screen is looking from: camera position, rotation and the FOV actually rendered. */
+    record View(double x, double y, double z, float yaw, float pitch, double fov) {}
+
+    /**
+     * The camera's own view, so markers follow sprinting, Speed and bow zoom (the FOV changes while the
+     * setting does not), third person and the camera's exact position. Falls back to the player's eyes
+     * and the FOV setting if the camera cannot be read.
+     */
+    static View view(float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            var cam = mc.gameRenderer.mainCamera();
+            double fov = cam.getFov();
+            if (fov > 1 && fov < 179) {
+                var p = cam.position();
+                return new View(p.x, p.y, p.z, cam.yRot(), cam.xRot(), fov);
+            }
+        } catch (RuntimeException | LinkageError ignored) { }
+        int game = gameFov();
+        return new View(playerInterp.x(pt), playerInterp.y(pt) + mc.player.getEyeHeight(), playerInterp.z(pt),
+                mc.player.getYRot(), mc.player.getXRot(), game > 0 ? game : settings.fovDegrees);
+    }
+
     /**
      * Top-centre direction line plus an on-screen box around the mob. The box is plain camera
      * math (see Projection); at the screen edge it becomes a pointer. How it behaves behind walls
-     * follows the ESP mode. Trevor+ Lite keeps only the box, and only while the mob is on screen and
-     * in direct sight: the direction line and the edge pointer are compiled out there.
+     * follows the ESP mode. After the mob is lost the full build keeps pointing at where it was last
+     * seen (dimmed, "last seen 12s ago") until it is found again or the quest ends. Trevor+ Lite keeps
+     * only the box, and only while the mob is on screen and in direct sight: the direction line, the
+     * edge pointer and the last known location are left out there.
      */
     private static void renderFinder(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         MobFinder.Target t = MobFinder.current();
         if (!overlaysOn || !settings.highlightEnabled || t == null || mc.player == null || mc.gui.hud.isHidden()
                 || !targetInterp.has() || !playerInterp.has()) return;
+        boolean live = MobFinder.live();
+        if (!live && !BuildFlags.ESP) return;      // Lite never shows a last known location
         float pt = delta.getGameTimeDeltaPartialTick(false);
         double tx = targetInterp.x(pt), ty = targetInterp.y(pt), tz = targetInterp.z(pt);
-        double ex = playerInterp.x(pt), ey = playerInterp.y(pt) + mc.player.getEyeHeight(), ez = playerInterp.z(pt);
-        double dist = Math.sqrt(sq(tx - ex) + sq(ty - ey) + sq(tz - ez));
+        double px = playerInterp.x(pt), py = playerInterp.y(pt), pz = playerInterp.z(pt);
+        double dist = Math.sqrt(sq(tx - px) + sq(ty - py) + sq(tz - pz));
+        String seen = live ? "" : "  last seen " + fmtAgo(nowMs() - MobFinder.lastSeenMs());
         Font font = mc.font;
         int color = HudLines.color(t.rarity());
+        if (!live) color = (color & 0xFFFFFF) | 0x90000000;      // dimmed: only where it was
         if (BuildFlags.ESP) {          // the direction line: compiled out of Trevor+ Lite
-            double rel = Bearing.relativeDegrees(ex, ez, mc.player.getYRot(), tx, tz);
-            String height = Bearing.heightHint(ty - (ey - mc.player.getEyeHeight()));
+            double rel = Bearing.relativeDegrees(px, pz, mc.player.getYRot(), tx, tz);
+            String height = Bearing.heightHint(ty - py);
             String text = t.label() + "  " + Math.round(dist) + "m  " + Bearing.arrow(rel) + (height.isEmpty() ? "" : "  (" + height + ")")
-                    + (Boolean.FALSE.equals(t.shuriken()) ? "  no Shuriken" : Boolean.TRUE.equals(t.shuriken()) ? "  Shuriken on" : "");
+                    + (!live ? seen
+                    : Boolean.FALSE.equals(t.shuriken()) ? "  no Shuriken" : Boolean.TRUE.equals(t.shuriken()) ? "  Shuriken on" : "");
             drawFinderBar(g, font, text, color);
         }
 
@@ -623,13 +650,13 @@ public class TrevorplusClient implements ClientModInitializer {
         if (blocked && mode == EspMode.VISIBLE) return;
         boolean faded = blocked && mode == EspMode.DIM;
         int boxColor = faded ? (color & 0xFFFFFF) | 0x60000000 : color;
-        int outline = faded ? 0x50000000 : 0xFF000000;
-        int tagBg = faded ? 0x60101218 : 0xC0101218;
+        int outline = faded || !live ? 0x50000000 : 0xFF000000;
+        int tagBg = faded || !live ? 0x60101218 : 0xC0101218;
 
         int W = g.guiWidth(), H = g.guiHeight();
-        int game = gameFov();
-        double fov = game > 0 ? game : settings.fovDegrees;
-        Projection.Result r = Projection.project(ex, ey, ez, mc.player.getYRot(), mc.player.getXRot(),
+        View v = view(pt);
+        double fov = v.fov();
+        Projection.Result r = Projection.project(v.x(), v.y(), v.z(), v.yaw(), v.pitch(),
                 fov, (double) W / H, tx, ty + 0.6, tz);
         if (r.onScreen()) {
             double tanHalf = Math.tan(Math.toRadians(fov) / 2.0);
@@ -637,7 +664,7 @@ public class TrevorplusClient implements ClientModInitializer {
             int sx = (int) ((r.nx() + 1) / 2 * W), sy = (int) ((1 - r.ny()) / 2 * H);
             HudPainter.rect(g, sx - half - 1, sy - half - 1, sx + half + 1, sy + half + 1, 4, outline);
             HudPainter.rect(g, sx - half, sy - half, sx + half, sy + half, 2, boxColor);
-            String tag = t.label() + "  " + Math.round(dist) + "m" + (faded ? "  (behind wall)" : "");
+            String tag = t.label() + "  " + Math.round(dist) + "m" + seen + (faded ? "  (behind wall)" : "");
             int tw = font.width(tag);
             g.fill(sx - tw / 2 - 3, sy - half - font.lineHeight - 6, sx + tw / 2 + 3, sy - half - 2, tagBg);
             g.text(font, tag, sx - tw / 2, sy - half - font.lineHeight - 4, boxColor, true);
@@ -657,6 +684,11 @@ public class TrevorplusClient implements ClientModInitializer {
     }
 
     // ---- helpers ---------------------------------------------------------------------------
+
+    private static String fmtAgo(long ms) {
+        long s = Math.max(0, ms / 1000);
+        return s < 60 ? s + "s ago" : (s / 60) + "m " + (s % 60) + "s ago";
+    }
 
     private static double[] playerPos() {
         LocalPlayer p = Minecraft.getInstance().player;

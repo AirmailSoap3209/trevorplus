@@ -105,6 +105,7 @@ public final class TestMain {
         testStorage();
         testRestartKeepsLuck();
         testHudAndBoard();
+        testTargetMemory();
         testSpawns();
         testPromptAndAutoAccept();
         testBearing();
@@ -1193,5 +1194,30 @@ check("server hop saves nothing", r6.finished.isEmpty());
         check("triangle narrows", tri.get(0)[2] - tri.get(0)[1] > tri.get(tri.size() - 1)[2] - tri.get(tri.size() - 1)[1]);
         check("off screen gives nothing", com.trevorplus.theodolite.QuadFill.spans(new double[] {200, 210, 210}, new double[] {5, 5, 15}, 100, 100).isEmpty());
         check("degenerate polygon gives nothing", com.trevorplus.theodolite.QuadFill.spans(new double[] {1, 2}, new double[] {1, 2}, 100, 100).isEmpty());
+    }
+
+    static void testTargetMemory() {
+        var m = new com.trevorplus.entities.TargetMemory<String>();
+        Object quest = "Elusive@Oasis";
+        m.update(quest, null, 0);
+        check("memory empty before found", m.target() == null && !m.takeAnnouncement());
+        m.update(quest, "cow@1", 1_000);
+        check("memory live when found", m.live() && "cow@1".equals(m.target()));
+        check("found announced once", m.takeAnnouncement() && !m.takeAnnouncement());
+        m.update(quest, null, 1_500);
+        check("miss keeps last known", !m.live() && "cow@1".equals(m.target()) && m.lastSeenMs() == 1_000);
+        m.replaceStale("cow@frozen");
+        check("stale target can be frozen", "cow@frozen".equals(m.target()));
+        m.update(quest, "cow@2", 9_000);
+        check("refound is live again", m.live() && "cow@2".equals(m.target()) && m.lastSeenMs() == 9_000);
+        check("refound not announced again", !m.takeAnnouncement());
+        m.replaceStale("ignored");
+        check("live target not replaced", "cow@2".equals(m.target()));
+        m.update(null, null, 10_000);
+        check("quest end forgets", m.target() == null && !m.live());
+        m.update(quest, "cow@3", 11_000);
+        check("next quest announces again", m.takeAnnouncement());
+        m.update("Rare@Gorge", null, 12_000);
+        check("other quest starts over", m.target() == null && !m.takeAnnouncement());
     }
 }

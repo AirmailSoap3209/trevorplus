@@ -200,3 +200,16 @@ top-face painting that cost most of the FPS.
   read from GLFW, so a drag still moves and ends (and saves) when another mod cancels Fabric's drag or release events.
   Elements could not be dragged at all in packs with such mods.
 - Version: a fix only, so 2.5.1 (PATCH from 2.5.0).
+
+## 2.5.2 – Sprint FOV and last known mob location
+
+- Mob box, Theodolite rings and block highlight follow the FOV actually rendered (issue #3): the view comes from
+  the game camera (`Camera.getFov()`, position, rotation), so sprinting, Speed and bow zoom no longer push the box
+  off the mob; third person lines up too. Falls back to the FOV setting / Marker FOV if the camera can't be read.
+- The mob is no longer forgotten between scans (issue #4): `TargetMemory` keeps the last known location after a
+  miss; the full build shows it dimmed with "last seen 12s ago" until the mob is found again, the quest ends or
+  the server changes. Trevor+ Lite never shows a last known location (only the live, in-sight box).
+- "Found" message, banner and ping fire once per quest instead of on every refind.
+- The scan looks at every entity the client has loaded instead of a 48 to 90 block radius, and stays on the mob it
+  already tracks when several match.
+- Version: fixes only, so 2.5.2 (PATCH from 2.5.1).

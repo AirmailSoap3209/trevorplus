@@ -4,6 +4,7 @@ import com.trevorplus.Trevorplus;
 import com.trevorplus.entities.NametagInfo;
 import com.trevorplus.entities.NametagParser;
 import com.trevorplus.entities.ShurikenDetector;
+import com.trevorplus.entities.TargetMemory;
 import com.trevorplus.quests.QuestTracker;
 import com.trevorplus.quests.Rarity;
 import java.lang.reflect.Method;
@@ -29,35 +30,51 @@ final class MobFinder {
     /** shuriken: TRUE marker on the name tag, FALSE none, null unknown (no name tag seen). */
     record Target(Rarity rarity, String label, double x, double y, double z, Entity entity, Boolean shuriken) {}
 
-    private static Target current;
+    /** The live target or, after a miss, the last known one (see TargetMemory). */
+    private static final TargetMemory<Target> memory = new TargetMemory<>();
     private static final Map<Integer, Entity> glowing = new HashMap<>();
     /** The vanilla outline always shows through walls, so it is only lit while the ESP mode allows it. */
     private static volatile boolean glowAllowed = true;
 
     private MobFinder() {}
 
-    static Target current() { return current; }
+    /** The live target, or the last known one while live() is false; null before the mob was found. */
+    static Target current() { return memory.target(); }
 
-    /** Run about every half second while a quest is active. Returns the target for chat messages. */
-    static Target scan(Minecraft mc, QuestTracker.ActiveQuest q, boolean glow) {
+    /** False while current() is only where the mob was last seen. */
+    static boolean live() { return memory.live(); }
+
+    static long lastSeenMs() { return memory.lastSeenMs(); }
+
+    /** True once per quest, the first time the mob is found; calling it uses the announcement up. */
+    static boolean takeAnnouncement() { return memory.takeAnnouncement(); }
+
+    /**
+     * Run about every half second while a quest is active. Looks at every entity the client has loaded.
+     * Returns the target only when it was seen in this scan (for chat messages and the Shuriken reminder);
+     * after a miss current() keeps the last known location.
+     */
+    static Target scan(Minecraft mc, QuestTracker.ActiveQuest q, boolean glow, long nowMs) {
         if (mc.level == null || mc.player == null || q == null) {
             clear();
             return null;
         }
-        double radius = q.animal() != null ? Math.max(48.0, q.animal().visibleDistance) : 96.0;
+        Target prev = memory.target();
+        int keepId = prev != null && prev.entity() != null ? prev.entity().getId() : Integer.MIN_VALUE;
         Target bestStand = null, bestBody = null;
         double bestStandD = Double.MAX_VALUE, bestBodyD = Double.MAX_VALUE;
 
-        for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(radius))) {
-            if (e.isRemoved()) continue;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e.isRemoved() || e == mc.player) continue;
             double d = e.distanceToSqr(mc.player);
             Component name = e.getCustomName();
             if (name != null) {
                 NametagInfo info = NAMETAGS.parse(name.getString(), false).filter(NametagInfo::plausible).orElse(null);
                 if (info == null || (q.rarity() != null && info.rarity() != q.rarity())) continue;
+                Entity body = bodyUnder(mc, e, info.rarity());
+                if (body != null && body.getId() == keepId) d = -1;      // stay on the mob already tracked
                 if (d < bestStandD) {
                     bestStandD = d;
-                    Entity body = bodyUnder(mc, e, info.rarity());
                     String label = info.rarity().label() + (info.animal() != null ? " " + info.animal().displayName : "");
                     Boolean marked = ShurikenDetector.hasMarker(NameSegments.of(name), TrevorplusClient.settings().shurikenMarker);
                     bestStand = body != null
@@ -66,6 +83,7 @@ final class MobFinder {
                 }
             } else if (q.rarity() != null && e instanceof LivingEntity && !(e instanceof Player)
                     && !e.isInvisible() && healthMatches(maxHealth(e), q.rarity())) {
+                if (e.getId() == keepId) d = -1;
                 if (d < bestBodyD) {
                     bestBodyD = d;
                     String label = q.rarity().label() + (q.animal() != null ? " " + q.animal().displayName : "");
@@ -74,14 +92,25 @@ final class MobFinder {
             }
         }
         Target t = bestStand != null ? bestStand : bestBody;
-        current = t;
+        memory.update(questKey(q), t, nowMs);
+        Target stale = memory.live() ? null : memory.target();
+        if (stale != null && stale.entity() != null) {
+            // just lost: freeze where the mob was, the entity object is no longer updated once it unloads
+            Entity e = stale.entity();
+            memory.replaceStale(new Target(stale.rarity(), stale.label(), e.getX(), e.getY(), e.getZ(), null, stale.shuriken()));
+        }
         applyGlow(glow && t != null ? t.entity() : null);
         return t;
     }
 
+    /** Same rarity, area and animal counts as the same quest; a new quest always passes through "none" first. */
+    private static Object questKey(QuestTracker.ActiveQuest q) {
+        return java.util.List.of(String.valueOf(q.rarity()), String.valueOf(q.areaName()), String.valueOf(q.animal()));
+    }
+
     /** Called every client tick: a server entity-data update can switch the outline off again. */
     static void keepGlow() {
-        Target t = current;
+        Target t = memory.live() ? memory.target() : null;
         if (t != null && t.entity() != null && !t.entity().isRemoved()) setGlow(t.entity(), glowAllowed);
     }
 
@@ -89,7 +118,7 @@ final class MobFinder {
     static void setGlowAllowed(boolean allowed) { glowAllowed = allowed; }
 
     static void clear() {
-        current = null;
+        memory.reset();
         applyGlow(null);
     }
 
