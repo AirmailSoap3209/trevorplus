@@ -7,7 +7,7 @@
 **A pelt-grinding companion for Hypixel SkyBlock's Trevor the Trapper.**
 Timer, finder, Theodolite aid, alerts and a HUD you can move anywhere.
 
-`Minecraft 26.2` · `Fabric` · `Java 25` · `client-side only` · by **AirmailSoap3209**
+`Minecraft 26.3 / 26.4` · `Fabric` · `Java 25` · `client-side only` · by **AirmailSoap3209**
 
 </div>
 
@@ -47,7 +47,7 @@ In Lite the ESP code is compiled out, not just switched off. Both use the same `
 
 ## Install
 
-1. Install Fabric Loader (0.20.1 or newer) and [Fabric API](https://modrinth.com/mod/fabric-api) for Minecraft 26.2.
+1. Install Fabric Loader (0.20.1 or newer) and [Fabric API](https://modrinth.com/mod/fabric-api) for your Minecraft version (26.3 or 26.4).
 2. Download the jar and put it in your `mods` folder: Trevor+ from CurseForge, Trevor+ Lite from Modrinth, or either from the GitHub releases.
 3. Launch the game. Everything is saved in `config/trevorplus/`.
 
@@ -133,7 +133,7 @@ Report bugs on the [issue tracker](https://github.com/AirmailSoap3209/trevorplus
 ## Building
 
 ```
-./gradlew build          # in your project root, needs Java 25; both jars land in build/libs/
+./gradlew build          # in your project root, needs Java 25; 26.4 jars land in build/libs/; add -Pminecraft_version=26.3 for 26.3
 sh tools/run-tests.sh    # the pure logic tests, no Minecraft needed
 python3 tools/make_icon.py
 ```

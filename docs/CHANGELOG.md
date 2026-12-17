@@ -213,3 +213,17 @@ top-face painting that cost most of the FPS.
 - The scan looks at every entity the client has loaded instead of a 48 to 90 block radius, and stays on the mob it
   already tracks when several match.
 - Version: fixes only, so 2.5.2 (PATCH from 2.5.1).
+
+## 2.6.0 – Minecraft 26.3 and 26.4
+
+- One codebase builds both: `./gradlew build -Pminecraft_version=26.3` (default 26.4). What differs is in
+  `src/mc<version>` (`McCompat`, `McScreen`); dependency versions per Minecraft version are in `gradle.properties`.
+  Jars are named `trevorplus-mc26.4-2.6.0.jar`; CI builds and publishes every version. 26.2 is on the `mc/26.2` branch.
+- SDL3 replaced GLFW in 26.3: mouse buttons (left 1, right 3) and key codes come from `InputConstants`, and
+  `MouseState.leftHeld` reads SDL.
+- Block highlight: the see-through pipeline also covers the game's order-independent transparency ("improved
+  transparency"), which needs its own pipelines. The depth-tested pass uses vanilla's debug quads.
+- Fixed: "Mob found" fired twice and the last known location was dropped when the animal was learned from the name tag,
+  because the quest was recognised by rarity, area and animal. Quests now have an id (`ActiveQuest.id`).
+- The Lite jar no longer contains Gradle's `previous-compilation-data.bin` (about 200 KB).
+- Version: support for new Minecraft versions, so 2.6.0 (MINOR from 2.5.2).

@@ -10,7 +10,6 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -19,7 +18,7 @@ import net.minecraft.network.chat.Component;
  * shortcuts to the HUD editor and the full menu. Shown once, the first time a world is joined with
  * no settings file; reopen it with /trevorplus welcome. Closing it in any way marks it as seen.
  */
-final class WelcomeScreen extends Screen {
+final class WelcomeScreen extends McScreen {
     private static final int MAX_W = 320, ROW_H = 14, HELP_LINES = 3, BTN_H = 18;
 
     private static final String INTRO = "A pelt-grinding companion for Trevor the Trapper. Take a quest and the HUD starts "
@@ -109,7 +108,7 @@ final class WelcomeScreen extends Screen {
     private int buttonX(int i) { return panelX() + 6 + i * (buttonW() + 6); }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    void drawScreen(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
         lastW = g.guiWidth();
         lastH = g.guiHeight();

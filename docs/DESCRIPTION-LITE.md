@@ -6,7 +6,7 @@ Everything that makes Trevor+ useful (quest timing, pelts per hour, dye odds, al
 
 Want the mob finder too? Get the full **Trevor+**. The two are updated together and share their settings and stats, but only one can be installed at a time.
 
-Minecraft 26.2 · Fabric · requires Fabric API · client-side only
+Minecraft 26.3 and 26.4 · Fabric · requires Fabric API · client-side only
 
 ## Features
 

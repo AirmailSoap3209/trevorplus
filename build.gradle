@@ -11,8 +11,16 @@ if (!(project.mod_version ==~ SEMVER)) {
 }
 def isPrerelease = project.mod_version.contains("-")
 version = project.mod_version
+
+// One codebase for every supported Minecraft version; -Pminecraft_version=26.3 picks another than the default.
+// The few differences are in src/mc<version>. The jar name has the Minecraft version in front, so the mod version stays plain.
+def mc = project.minecraft_version
+def mcSources = "src/mc${mc}/java"
+if (!file(mcSources).directory || !project.hasProperty("fabric_api_version_${mc}") || !project.hasProperty("modmenu_version_${mc}")) {
+	throw new GradleException("Minecraft ${mc} is not supported: it needs ${mcSources} and its versions in gradle.properties")
+}
 base {
-	archivesName = project.archives_base_name
+	archivesName = "${project.archives_base_name}-mc${mc}"
 }
 
 repositories {
@@ -36,14 +44,14 @@ loom {
 
 dependencies {
 	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	minecraft "com.mojang:minecraft:${mc}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.property("fabric_api_version_${mc}")}"
 
 	// Optional at runtime: only ModMenuEntry uses it, and Mod Menu only loads that class when it is installed.
-	compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+	compileOnly("com.terraformersmc:modmenu:${project.property("modmenu_version_${mc}")}") { transitive = false }
 }
 
 // ---- two variants from one codebase ------------------------------------------------------------
@@ -94,10 +102,12 @@ def liteFlags = tasks.register("generateLiteBuildFlags", GenerateBuildFlags) {
 	outputDir = layout.buildDirectory.dir("generated/flags/lite")
 }
 sourceSets.client.java.srcDir(fullFlags)
+sourceSets.client.java.srcDir(mcSources)
 
 def modProps = { boolean lite ->
 	[
 		version        : project.version.toString(),
+		minecraft_version: mc,
 		mod_id         : lite ? "trevorplus-lite" : "trevorplus",
 		mod_name       : lite ? "Trevor+ Lite" : "Trevor+",
 		other_id       : lite ? "trevorplus" : "trevorplus-lite",
@@ -132,6 +142,7 @@ def processLiteResources = tasks.register("processLiteResources", Copy) {
 
 def compileLiteClientJava = tasks.register("compileLiteClientJava", JavaCompile) {
 	source(fileTree("src/client/java"))
+	source(fileTree(mcSources))
 	source(liteFlags)
 	classpath = sourceSets.client.compileClasspath
 	destinationDirectory = layout.buildDirectory.dir("classes/java/liteClient")
@@ -141,9 +152,10 @@ def compileLiteClientJava = tasks.register("compileLiteClientJava", JavaCompile)
 def liteJar = tasks.register("liteJar", Jar) {
 	group = "build"
 	description = "Builds Trevor+ Lite (no ESP features)."
-	archiveBaseName = "trevorplus-lite"
+	archiveBaseName = "trevorplus-lite-mc${mc}"
 	from(sourceSets.main.output.classesDirs)
-	from(compileLiteClientJava)
+	// only the class files: the task's full outputs also hold Gradle's previous-compilation-data.bin
+	from(compileLiteClientJava.flatMap { it.destinationDirectory })
 	from(processLiteResources)
 	from("LICENSE") {
 		rename { "${it}_trevorplus-lite" }
@@ -181,7 +193,7 @@ def curseforgeToken = providers.environmentVariable("CURSEFORGE_TOKEN")
 publishMods {
 	file = tasks.named("jar").flatMap { it.archiveFile }
 	additionalFiles.from(tasks.named("sourcesJar").flatMap { it.archiveFile })
-	displayName = "Trevor+ ${project.mod_version}"
+	displayName = "Trevor+ ${project.mod_version} (Minecraft ${mc})"
 	version = project.version.toString()
 	changelog = providers.fileContents(layout.projectDirectory.file("docs/RELEASE-NOTES.md")).asText
 	type = isPrerelease ? BETA : STABLE      // 2.5.0-beta.1 goes out as a beta, never as the latest release
@@ -190,7 +202,7 @@ publishMods {
 
 	// the lite variant goes to its own projects, same version and changelog
 	def liteFile = liteJar.flatMap { it.archiveFile }
-	def liteName = "Trevor+ Lite ${project.mod_version}"
+	def liteName = "Trevor+ Lite ${project.mod_version} (Minecraft ${mc})"
 
 	// Trevor+ (full) is never published to Modrinth: Modrinth does not allow ESP features. Only Lite goes there.
 	if (!project.modrinth_lite_id.isEmpty()) {

@@ -93,20 +93,24 @@ release, with no numbers skipped.
    and add a section to `docs/CHANGELOG.md`.
 3. Check locally:
    ```
-   ./gradlew clean build
+   ./gradlew clean build                             # 26.4, the default
+   ./gradlew build -Pminecraft_version=26.3
    sh tools/run-tests.sh
    ./gradlew publishMods        # without tokens set: dry run into build/publishMods
    ```
-   Load `build/libs/trevorplus-<version>.jar` in a fresh 26.2 instance: the welcome screen should open once on the
+   For each Minecraft version, load `build/libs/trevorplus-mc<minecraft>-<version>.jar` in a fresh instance: the welcome screen should open once on the
    first world join, and `/trevorplus help` should list no `debug` section. Then do the same with
-   `trevorplus-lite-<version>.jar`: the mob box shows only while the mob is in sight, no glow, direction line or off-screen pointer, and no "Behind walls" setting or Automatic accept.
+   `trevorplus-lite-mc<minecraft>-<version>.jar`: the mob box shows only while the mob is in sight, no glow, direction line or off-screen pointer, and no "Behind walls" setting or Automatic accept.
 4. Commit, push, then create a GitHub release with tag `v<mod_version>` (e.g. `v2.4.0`). The publish workflow uploads to both sites and
    attaches the jars to the release.
 
 To publish from your own machine instead, set `MODRINTH_TOKEN` / `CURSEFORGE_TOKEN` in the environment and run
-`./gradlew build publishMods`.
+`./gradlew build publishMods`, then the same with `-Pminecraft_version=26.3`.
 
-## Porting to a new Minecraft version
+## Supported Minecraft versions
 
-Update `minecraft_version`, `fabric_api_version` and `loader_version` in `gradle.properties` and `"minecraft"` in
-`fabric.mod.json`. The publish config picks up the new game version automatically.
+Every `src/mc<version>` folder is a supported Minecraft version. One release builds and uploads all of them, each as its own file.
+`minecraft_version` in `gradle.properties` is the default; `-Pminecraft_version=26.3` builds another.
+
+To add a version: add `fabric_api_version_<version>` and `modmenu_version_<version>` to `gradle.properties`, copy the
+newest `src/mc<version>` folder, and fix what no longer compiles there. To drop one, delete its folder and the two properties.

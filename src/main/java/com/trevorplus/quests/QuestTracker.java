@@ -11,11 +11,13 @@ public final class QuestTracker {
     public static final long MAX_QUEST_MS = 10 * 60_000L;
     public static final long EXPIRE_GRACE_MS = 5_000L;
 
-    public record ActiveQuest(Rarity rarity, String areaName, Animal animal, long elapsedMs, boolean timed) {
+    /** id is different for every quest; the other values can still be filled in while it runs (the animal is). */
+    public record ActiveQuest(long id, Rarity rarity, String areaName, Animal animal, long elapsedMs, boolean timed) {
         public Area area() { return Area.fromName(areaName); }
     }
 
     private final Clock clock;
+    private long questId;
     private boolean active;
     private boolean timed;
     private long startMono;
@@ -31,12 +33,13 @@ public final class QuestTracker {
     public Optional<ActiveQuest> current() {
         if (!active) return Optional.empty();
         long elapsed = timed ? clock.monoMs() - startMono : -1;
-        return Optional.of(new ActiveQuest(rarity, areaName, animal, elapsed, timed));
+        return Optional.of(new ActiveQuest(questId, rarity, areaName, animal, elapsed, timed));
     }
 
     /** Starts a quest. If one was still active it is closed as LOST and returned. */
     public Optional<QuestRecord> start(Rarity r, String area) {
         Optional<QuestRecord> previous = active ? Optional.of(close(Outcome.LOST, 0, 1)) : Optional.empty();
+        questId++;
         active = true;
         timed = true;
         startMono = clock.monoMs();
@@ -49,6 +52,7 @@ public final class QuestTracker {
 
     /** A quest we did not see being accepted (restart, reconnect). Its timing is unknown. */
     public void recover(String area) {
+        questId++;
         active = true;
         timed = false;
         startMono = clock.monoMs();

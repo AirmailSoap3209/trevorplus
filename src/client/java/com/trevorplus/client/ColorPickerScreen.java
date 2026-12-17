@@ -1,5 +1,6 @@
 package com.trevorplus.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.trevorplus.config.Colors;
 import com.trevorplus.config.Settings;
 import com.trevorplus.core.HudLines;
@@ -13,7 +14,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Colour editor for the rarity colours (mob box, its label, banners and HUD text all follow them).
@@ -21,10 +21,9 @@ import org.lwjgl.glfw.GLFW;
  * the 16.7 million colours is reachable), drag the R/G/B sliders, or type / paste a hex code. Changes show
  * live and are saved when a drag ends, a hex code is complete, or the screen closes.
  */
-final class ColorPickerScreen extends Screen {
+final class ColorPickerScreen extends McScreen {
     private static final int MAX_W = 380, MAX_H = 250, HEADER_H = 22, LIST_W = 92, ROW_H = 18;
     private static final int SQ_W = 110, SQ_H = 96, HUE_W = 10, SLIDER_H = 14;
-    private static final int GLFW_BACKSPACE = 259, GLFW_ENTER = 257, GLFW_KP_ENTER = 335, GLFW_ESCAPE = 256;
     private static final int DIM_TEXT = 0xFF6A7380;
 
     private enum Drag { SQUARE, HUE, RED, GREEN, BLUE }
@@ -109,7 +108,7 @@ final class ColorPickerScreen extends Screen {
     // ---- drawing -----------------------------------------------------------------------------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    void drawScreen(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
         lastW = g.guiWidth();
         lastH = g.guiHeight();
@@ -331,9 +330,7 @@ final class ColorPickerScreen extends Screen {
     @Override
     public void mouseMoved(double mx, double my) {
         if (dragging != null) {
-            boolean held = GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(),
-                    GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            if (held) dragTo(mx, my);
+            if (MouseState.leftHeld()) dragTo(mx, my);
             else { dragging = null; save(); }
         }
         super.mouseMoved(mx, my);
@@ -360,9 +357,9 @@ final class ColorPickerScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (!hexFocus) return super.keyPressed(event);
         int key = event.key();
-        if (key == GLFW_BACKSPACE) {
+        if (key == InputConstants.KEY_BACKSPACE) {
             if (!hexText.isEmpty()) hexText = hexText.substring(0, hexText.length() - 1);
-        } else if (key == GLFW_ENTER || key == GLFW_KP_ENTER || key == GLFW_ESCAPE) {
+        } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_ESCAPE) {
             commitHex();
             hexFocus = false;
         } else if (event.isPaste()) {

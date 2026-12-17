@@ -4,7 +4,7 @@
 
 Trevor+ Lite takes the busywork out of pelt grinding. It times your quests, keeps the numbers that matter (pelts per hour above all) on a HUD you can put anywhere, reads Trevor's Theodolite hints for you, and tells you when something rare shows up. It shows you nothing you could not see yourself and never plays for you.
 
-Minecraft 26.2 · Fabric · requires [Fabric API](https://modrinth.com/mod/fabric-api) · client-side only
+Minecraft 26.3 and 26.4 · Fabric · requires [Fabric API](https://modrinth.com/mod/fabric-api) · client-side only
 
 ## Fair play
 
@@ -46,7 +46,7 @@ Minecraft 26.2 · Fabric · requires [Fabric API](https://modrinth.com/mod/fabri
 
 ## Getting started
 
-1. Install Fabric Loader and Fabric API for Minecraft 26.2, then put Trevor+ Lite in your `mods` folder.
+1. Install Fabric Loader and Fabric API for your Minecraft version (26.3 or 26.4), then put Trevor+ Lite in your `mods` folder.
 2. Join a world. The welcome screen fills in your username (so your own Pelt Dye is recognised) and lets you set your Vincent multiplier.
 3. Press **Arrange HUDs** to place the panels, then take a quest from Trevor.
 

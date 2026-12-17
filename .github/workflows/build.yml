@@ -22,7 +22,8 @@ jobs:
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build
+        run: |          # every supported Minecraft version (src/mc*)
+          for dir in src/mc*; do ./gradlew build "-Pminecraft_version=${dir#src/mc}"; done
       - name: logic tests
         run: sh tools/run-tests.sh
       - name: capture build artifacts

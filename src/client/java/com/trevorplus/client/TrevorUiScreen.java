@@ -1,5 +1,6 @@
 package com.trevorplus.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.trevorplus.config.AcceptMode;
 import com.trevorplus.config.Colors;
 import com.trevorplus.config.EspMode;
@@ -18,7 +19,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Settings screen, sorted into categories (sidebar on the left, the category's settings on the right),
@@ -27,7 +27,7 @@ import org.lwjgl.glfw.GLFW;
  * does; the mouse wheel scrolls a long category. Rows that depend on another setting are indented and
  * greyed out while that setting is off. Move HUDs: every element can be dragged; positions save on release.
  */
-final class TrevorUiScreen extends Screen {
+final class TrevorUiScreen extends McScreen {
     private static final int MAX_W = 430, MAX_H = 300, SIDE_W = 100, ROW_H = 16, HEADER_H = 22, CAT_H = 18;
     private static final int HELP_LINES = 3;
     private static final int DIM_TEXT = 0xFF6A7380;
@@ -333,7 +333,7 @@ final class TrevorUiScreen extends Screen {
     // ---- drawing -----------------------------------------------------------------------------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    void drawScreen(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
         lastW = g.guiWidth();
         lastH = g.guiHeight();
@@ -515,7 +515,7 @@ final class TrevorUiScreen extends Screen {
             if (mx >= contentX() && mx < contentR() && my >= ry && my < ry + ROW_H - 2) {
                 Row r = rows.get(scroll + i);
                 if (r.kind() != Kind.HEADER && r.enabled().getAsBoolean()) {
-                    if (event.button() == 1) r.right().run(); else r.left().run();
+                    if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) r.right().run(); else r.left().run();
                 }
                 return true;
             }
@@ -548,7 +548,7 @@ final class TrevorUiScreen extends Screen {
     /*
      * Dragging follows mouseMoved, not only mouseDragged: other mods can cancel Fabric's drag/release
      * events for every screen, which left the boxes stuck. mouseMoved is always delivered, and the
-     * button state is read straight from GLFW so a swallowed release still ends the drag.
+     * button state is read straight from SDL so a swallowed release still ends the drag.
      */
     private void dragTo(double mx, double my) {
         Font font = Minecraft.getInstance().font;
@@ -559,8 +559,7 @@ final class TrevorUiScreen extends Screen {
     }
 
     private static boolean leftHeld() {
-        return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
-                == GLFW.GLFW_PRESS;
+        return MouseState.leftHeld();
     }
 
     private void endDrag() {

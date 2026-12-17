@@ -23,9 +23,10 @@ public final class Versions {
                 "release".equals(versionType) ? RELEASE_TYPE_RELEASE : RELEASE_TYPE_RELEASE + 1, gameVersions);
     }
 
-    private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+    /** Skips a Minecraft version written as "mc26.3", as in the jar names. */
+    private static final Pattern VERSION = Pattern.compile("(?<!mc|\\d|\\.)(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
 
-    /** "Trevor+ 2.4.0" or "trevorplus-2.4.0-26.2.jar" -> "2.4.0"; null if there is none. */
+    /** "Trevor+ 2.4.0" or "trevorplus-mc26.3-2.4.0.jar" -> "2.4.0"; null if there is none. */
     public static String extract(String text) {
         if (text == null) return null;
         Matcher m = VERSION.matcher(text);

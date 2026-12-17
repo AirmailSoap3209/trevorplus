@@ -65,7 +65,10 @@ jobs:
       - name: logic tests
         run: sh tools/run-tests.sh
       - name: build and publish
-        run: ./gradlew build publishMods
+        # builds every supported Minecraft version (src/mc*) before uploading any, oldest first
+        run: |
+          for dir in src/mc*; do ./gradlew build "-Pminecraft_version=${dir#src/mc}"; done
+          for dir in src/mc*; do ./gradlew publishMods "-Pminecraft_version=${dir#src/mc}"; done
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}

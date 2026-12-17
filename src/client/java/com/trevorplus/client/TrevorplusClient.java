@@ -1,5 +1,6 @@
 package com.trevorplus.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -47,7 +48,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -152,7 +152,7 @@ public class TrevorplusClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!(screen instanceof ChatScreen)) return;
             ScreenMouseEvents.allowMouseClick(screen).register((s, ev) -> {
-                if (ev.button() != 0 || !acceptButtonShown()) return true;
+                if (ev.button() != InputConstants.MOUSE_BUTTON_LEFT || !acceptButtonShown()) return true;
                 int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
                 if (!acceptBox(mc.font, gw, gh).contains(ev.x(), ev.y())) return true;
                 clickAccept(mc);
@@ -168,14 +168,14 @@ public class TrevorplusClient implements ClientModInitializer {
             dispatcher.register(buildAlias());
         });
         BlockXray.init();
-        LevelRenderEvents.COLLECT_SUBMITS.register(BlockXray::collect);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("hud"), TrevorplusClient::renderHud);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("hud2"), TrevorplusClient::renderHud2);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("zone"), TrevorplusClient::renderZone);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("finder"), TrevorplusClient::renderFinder);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("rings"), TrevorplusClient::renderRings);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("alert"), TrevorplusClient::renderAlert);
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("accept"), TrevorplusClient::renderAccept);
+        McCompat.onCollectSubmits(BlockXray::collect);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("hud"), McCompat.hud(TrevorplusClient::renderHud));
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("hud2"), McCompat.hud(TrevorplusClient::renderHud2));
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("zone"), McCompat.hud(TrevorplusClient::renderZone));
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("finder"), McCompat.hud(TrevorplusClient::renderFinder));
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("rings"), McCompat.hud(TrevorplusClient::renderRings));
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("alert"), McCompat.hud(TrevorplusClient::renderAlert));
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Trevorplus.id("accept"), McCompat.hud(TrevorplusClient::renderAccept));
 
         Trevorplus.LOGGER.info("Trevor+ client ready, data folder: {}", dir);
     }

@@ -92,7 +92,7 @@ final class MobFinder {
             }
         }
         Target t = bestStand != null ? bestStand : bestBody;
-        memory.update(questKey(q), t, nowMs);
+        memory.update(q.id(), t, nowMs);
         Target stale = memory.live() ? null : memory.target();
         if (stale != null && stale.entity() != null) {
             // just lost: freeze where the mob was, the entity object is no longer updated once it unloads
@@ -101,11 +101,6 @@ final class MobFinder {
         }
         applyGlow(glow && t != null ? t.entity() : null);
         return t;
-    }
-
-    /** Same rarity, area and animal counts as the same quest; a new quest always passes through "none" first. */
-    private static Object questKey(QuestTracker.ActiveQuest q) {
-        return java.util.List.of(String.valueOf(q.rarity()), String.valueOf(q.areaName()), String.valueOf(q.animal()));
     }
 
     /** Called every client tick: a server entity-data update can switch the outline off again. */

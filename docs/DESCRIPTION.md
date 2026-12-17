@@ -4,7 +4,7 @@
 
 Trevor+ takes the busywork out of Trevor the Trapper. It times your quests, finds the mob, points you at the right blocks with the Theodolite, tells you when something rare shows up, and keeps the numbers that matter (pelts per hour above all) on a HUD you can put wherever you like.
 
-Minecraft 26.2 · Fabric · requires Fabric API · client-side only
+Minecraft 26.3 and 26.4 · Fabric · requires Fabric API · client-side only
 
 *Prefer no ESP at all? **Trevor+ Lite** boxes the mob only while it is in sight, has no glow outline or direction line, and is updated together with this one.*
 
@@ -39,7 +39,7 @@ Minecraft 26.2 · Fabric · requires Fabric API · client-side only
 
 ## Getting started
 
-1. Install Fabric Loader and Fabric API for Minecraft 26.2, then drop Trevor+ into your `mods` folder.
+1. Install Fabric Loader and Fabric API for your Minecraft version (26.3 or 26.4), then drop Trevor+ into your `mods` folder.
 2. Join a world. The welcome screen fills in your username and lets you set your Vincent multiplier.
 3. Press **Arrange HUDs** to place the panels, then take a quest from Trevor.
 

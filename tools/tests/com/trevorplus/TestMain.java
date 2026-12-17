@@ -1197,6 +1197,19 @@ check("server hop saves nothing", r6.finished.isEmpty());
     }
 
     static void testTargetMemory() {
+        // learning the animal from the name tag must not look like a new quest; a re-accepted one must
+        Rig q = new Rig();
+        q.say(ACCEPT_OASIS);
+        long id = q.engine.tracker().current().get().id();
+        q.engine.tracker().noteAnimal(com.trevorplus.quests.Animal.COW);
+        check("learning the animal keeps the quest id", q.engine.tracker().current().get().animal() != null
+                && q.engine.tracker().current().get().id() == id);
+        q.advance(60_000);
+        q.say(ACCEPT_OASIS);
+        check("same quest text again is a new quest", q.engine.tracker().current().get().id() != id);
+        eq("version after the Minecraft version in a jar name", "2.6.0", com.trevorplus.update.Versions.extract("trevorplus-lite-mc26.3-2.6.0.jar"));
+        eq("version before the Minecraft version in a title", "2.6.0", com.trevorplus.update.Versions.extract("Trevor+ 2.6.0 (Minecraft 26.3)"));
+
         var m = new com.trevorplus.entities.TargetMemory<String>();
         Object quest = "Elusive@Oasis";
         m.update(quest, null, 0);

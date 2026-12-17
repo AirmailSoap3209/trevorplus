@@ -1,23 +1,16 @@
 package com.trevorplus.client;
 
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.trevorplus.Trevorplus;
-import java.util.Optional;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Draws the Theodolite blocks as real 3D boxes in the world, in one batch per frame. Two variants of
- * the vanilla "debug filled" pipeline: a see-through one (depth test removed) and a normal one that
- * terrain hides. The ESP mode picks: Always = see-through only, Only when visible = normal only,
+ * Draws the Theodolite blocks as real 3D boxes in the world, in one batch per frame. Two render types:
+ * a see-through one (no depth test, see McCompat) and vanilla's debug quads, which terrain hides. The ESP mode picks: Always = see-through only, Only when visible = normal only,
  * Dim = a faint see-through pass under a full-strength normal pass. Submitted from the level-render
  * COLLECT_SUBMITS event with coordinates relative to the camera. If anything about this fails, it
  * switches itself off and the (much cheaper, top-faces-only) screen overlay takes over.
@@ -35,25 +28,8 @@ final class BlockXray {
     /** Call once at mod start-up, before the first frame. */
     static void init() {
         try {
-            if (BuildFlags.ESP) {          // compiled out of Trevor+ Lite
-                RenderPipeline xray = RenderPipelines.register(
-                        RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
-                                .withLocation(Trevorplus.id("block_xray"))
-                                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-                                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                                .withCull(false)
-                                .withDepthStencilState(Optional.empty())      // no depth test = visible through walls
-                                .build());
-                throughWalls = RenderType.create("trevorplus_block_xray", RenderSetup.builder(xray).createRenderSetup());
-            }
-            RenderPipeline normal = RenderPipelines.register(
-                    RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)    // keeps the snippet's depth test
-                            .withLocation(Trevorplus.id("block_highlight"))
-                            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-                            .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                            .withCull(false)
-                            .build());
-            depthTested = RenderType.create("trevorplus_block_highlight", RenderSetup.builder(normal).createRenderSetup());
+            if (BuildFlags.ESP) throughWalls = McCompat.seeThroughQuads();      // compiled out of Trevor+ Lite
+            depthTested = RenderTypes.debugQuads();
             Trevorplus.LOGGER.info("[xray] block highlight pipeline ready");
         } catch (Throwable t) {
             failed = true;
@@ -62,15 +38,12 @@ final class BlockXray {
     }
 
     /** Level-render hook. */
-    static void collect(LevelRenderContext ctx) {
+    static void collect(SubmitNodeCollector collector, PoseStack stack, Vec3 cam) {
         if (!active() || !TrevorplusClient.overlaysOn() || !TrevorplusClient.settings().blocksEnabled) return;
         int[] blocks = BlockHighlight.blocks();
         if (blocks.length == 0) return;
         try {
-            Vec3 cam = ctx.levelState().cameraRenderState.pos;
             final double cx = cam.x, cy = cam.y, cz = cam.z;
-            PoseStack stack = ctx.poseStack();
-            SubmitNodeCollector collector = ctx.submitNodeCollector();
             if (BuildFlags.ESP) {
                 switch (TrevorplusClient.settings().esp()) {
                     case ALWAYS -> submit(collector, stack, throughWalls, blocks, cx, cy, cz, 1f);
